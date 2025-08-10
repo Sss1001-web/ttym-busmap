@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ttymバス発車状況</title>
+<link href="https://fonts.googleapis.com/css2?family=Klee+One&display=swap" rel="stylesheet" />
+<style>
+  body {
+    font-family: 'Klee One', cursive;
+    background: white;
+    margin: 1em;
+    color: #222;
+  }
+  #overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: white;
+    z-index: 13;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: fadeOutOverlay 1s ease-out forwards;
+    animation-delay: 1.5s;
+    pointer-events: none;
+  }
+
+  #logo {
+    width: 70vw;
+    max-width: 200px; 
+    height: auto;
+    opacity: 1;
+    animation: fadeOutLogo 1s ease-out forwards;
+    animation-delay: 1.5s;
+    pointer-events: none;
+    z-index: 13;
+  }
+
+  #door-left, #door-right {
+    position: absolute;
+    top: 0;
+    width: 50%;
+    height: 100%;
+    background: white;
+    z-index: 11;
+    transition: transform 1s ease-out, opacity 1s ease-out;
+    opacity: 1;
+    pointer-events: none;
+  }
+
+  #door-left {
+    left: 0;
+    transform: translateX(0);
+  }
+
+  #door-right {
+    right: 0;
+    transform: translateX(0);    }
+
+  .open-door #door-left {
+    transform: translateX(-100%);
+  }
+
+  .open-door #door-right {
+    transform: translateX(100%);
+  }
+
+  @keyframes fadeOutLogo {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes fadeOutOverlay {
+    to {
+      background: transparent;
+    }
+  }
+
+  .container {
+    max-width: 600px;
+    margin: auto;
+    border-radius: 12px;
+    box-shadow: 0 0 5px rgba(0,0,0,0.15);
+    padding: 1em 1.2em;
+  }
+ 
+  @keyframes rotateLogo {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes scalePulse {
+    0%, 100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.2);
+    }
+  }
+
+  #logo.animate-rotate {
+    animation: rotateLogo 1s ease-in-out forwards;
+  }
+
+  #logo.animate-scale {
+    animation: scalePulse 0.4s ease-in-out 3;
+  }
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1em;
+    z-index: 1;
+  }
+  h1 {
+    font-weight: 300;
+    font-align: center;
+    font-size: 1.3em;
+    margin: 0;
+  }
+
+  #clock {
+    font-weight: 300;
+    font-size: 1.2em;
+  }
+  h3 {
+    margin-top: 1.2em;
+    font-weight: 400;
+    border-bottom: 1px solid #ccc;
+    padding-bottom: 0.2em;
+  }
+  ul {
+    list-style: none;
+    padding-left: 1em;
+  }
+  li {
+    margin: 0.4em 0;
+    font-weight: 300;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  button.map-btn {
+    font-weight: 300;
+    font-size: 0.85em;
+    border: 1px solid #333;
+    border-radius: 8px;
+    background: white;
+    padding: 0.3em 0.7em;
+    cursor: pointer;
+  }
+  button.map-btn:hover {
+    background: #eee;
+  }
+  .error {
+    color: red;
+    font-weight: 600;
+    font-size: 1.2em;
+    text-align: center;
+    margin-top: 2em;
+  }
+  .font22 {
+    font-weight: 500;
+    font-size: 0.9em;
+    text-align: center;
+    margin-top: 1em;
+  }
+  @media(max-width:480px) {
+    .container {
+      padding: 0.5em 1em;
+    }
+    li {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    button.map-btn {
+      margin-top: 0.3em;
+    }
+  }
+  #logo-2 {
+    width: 80vw;
+    max-width: 650px; 
+    height: 35vw;
+    max-height: 280px;
+    opacity: 1;
+    z-index: 1;
+    text-align: center;
+    display: inline-block;
+  }
+  .img-box {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+</style>
+</head>
+<body>
+<div id="overlay">
+    <img id="logo" src="data:image/png;base64,データ略" alt="ロゴ">
+    <div id="door-left"></div>
+    <div id="door-right"></div>
+</div>
+
+<script>
+const overlay = document.getElementById('overlay');
+const logo = document.getElementById('logo');
+
+let animationCount = 0;
+
+const animateLogo = () => {
+  if (animationCount >= 2) return;
+
+  logo.classList.add('animate-rotate');
+
+  setTimeout(() => {
+    logo.classList.remove('animate-rotate');
+    logo.classList.add('animate-scale');
+
+    setTimeout(() => {
+      logo.classList.remove('animate-scale');
+      animationCount++;
+
+      if (animationCount === 2) { // 3回終わったら扉を開ける
+
+        setTimeout(() => {
+          // 扉開閉アニメーション時間に合わせて非表示
+          logo.style.display = "none";
+          overlay.style.display = "none";
+        }, 1000);
+
+        overlay.classList.add('open-door');
+      }
+    }, 1200);
+  }, 1000);
+};
+
+// 2秒ごとにアニメーションを3回まで繰り返す
+const intervalId = setInterval(() => {
+  animateLogo();
+  if (animationCount >= 2) {
+    clearInterval(intervalId);
+  }
+}, 2000);
+
+</script>
+<div class="img-box">
+ <img id="logo-2"src="data:image/png;base64,データ略"alt="TATEYAMA BAU MAP ロゴ">
+</div>
+<div class="container">
+  <header>
+    <h1>館山高校付近バスマップ</h1>
+    <div id="clock">--:--</div>
+  </header>
+<label for="destinationSelect" style="font-size: 0.9em;">行き先で絞り込み:</label>
+<select id="destinationSelect" multiple size="5" style="width: 50%; max-width: 270px;"></select>
+  <div class="font22">
+   <h4>このサイトは平日の平常の時刻表をもとに構成されています</h4>
+   <h4>実際の交通事情により到着時刻が変わる可能性があります</h4>
+  </div>
+  <div id="output"></div>
+</div>
+<div class="font22">
+<p>© 2025 Ss.s</p>
+<p>made with Ss.s</p>
+<h2></h2>
+</div>
+<h1></h1>
+
+<script>
+
+const busData = {
+  "泉館山高校前（市バス 仙台駅行き　川平小学校入口、北仙台経由）": {
+    times: ["16:02", "17:16"],
+    mapUrl: "https://maps.app.goo.gl/9TSQYfBFqvLLks1r7"
+  },
+  "泉館山高校前（市バス　仙台駅行き　川平団地、北山トンネル経由）": {
+    times: ["06:36", "06:46", "06:56", "07:06", "07:16", "07:26", "07:36", "07:51", "08:19", "08:36","09:07","09:47","10:47","11:47","12:47","13:47","14:37","15:37","16:17","16:47","17:47","18:47","19:47","20:32"],
+    mapUrl: "https://maps.app.goo.gl/9TSQYfBFqvLLks1r7"
+  },
+  "泉館山高校前（市バス　長命ヶ丘行き）": {
+    times: ["07:48", "08:02", "08:13", "08:32", "09:08", "09:38", "10:38", "11:38", "12:38", "13:38","14:39","15:42","16:43","17:15","18:01","18:21","18:41","19:01","19:21","19:38","20:03","20:53","21:53"],
+    mapUrl: "https://maps.app.goo.gl/ZQZrCBKC3RpWCL5KA"
+  },
+  "上谷刈山添（市バス　南吉成行き　北環状線経由）": {
+    times: ["07:12", "07:37", "07:53", "08:13", "08:23", "09:07", "10:07", "11:07", "12:07", "13:07","14:07","15:07","15:37","16:07","16:37","17:07","18:07","18:37","19:22","20:12","21:10"],
+    mapUrl: ""
+  },
+  "上谷刈山添（市バス　北中山、聖和短大行き　川平団地経由）": {
+    times: ["08:03", "09:47", "12:27", "18:22"],
+    mapUrl: ""
+  },
+  "上谷刈山添（市バス　青陵校、貝ヶ森一丁目行き　川平団地経由）": {
+    times: ["07:27", "07:48"],
+    mapUrl: ""
+  },
+  "上谷刈山添（宮交　宮城大学行き）": {
+    times: ["07:56","08:09","08:19","08:31","9:19","9:51","10:31","11:31","12:31","13:31","14:31","15:31","16:31","17:31","18:31","19:14","19:31","20:31","21:15"],
+    mapUrl: "https://maps.app.goo.gl/hpxSyWuEc2PwJoRZA"
+  },
+  "上谷刈山添（宮交　宮城大学行き　JHCO病院経由）": {
+    times: ["07:26","10:18","11:18","12:18","13:18","14:18","15:18"],
+    mapUrl: "https://maps.app.goo.gl/hpxSyWuEc2PwJoRZA"
+  },
+  "上谷刈山添（宮交　泉中央駅行き　加茂小学校経由）": {
+    times: ["07:46","09:26","10:01","10:26","11:26","12:26","13:26","14:01","14:26","15:26","15:56","16:26","17:26","18:26"],
+    mapUrl: "https://maps.app.goo.gl/hpxSyWuEc2PwJoRZA"
+  },
+  "泉館山高校入口（市バス　南吉成行き　北環状線経由）": {
+    times: ["07:13","07:38","07:54","08:14","08:29","09:08","10:08","11:08","12:08","13:08","14:08","15:08","15:38","16:08","16:38","17:08","17:38","18:08","18:38","19:23","20:13","21:21"],
+    mapUrl: "https://maps.app.goo.gl/dHaJriS91JEMQ1Ec6"
+  },
+  "泉館山高校入口（市バス　北中山、聖和短大行き　川平団地経由）": {
+    times: ["08:04","09:48","12:28","18:23"],
+    mapUrl: "https://maps.app.goo.gl/dHaJriS91JEMQ1Ec6"
+  },
+  "泉館山高校入口（市バス　仙台駅行き　川平団地、北山トンネル経由）": {
+    times: ["06:37","06:47","06:57","07:07","07:18","07:28","07:38","07:53","08:21","08:38","09:08","09:48","10:48","11:48","12:48","13:48","14:38","15:38","16:18","16:48","17:48","18:48","19:48","20:33"],
+    mapUrl: "https://maps.app.goo.gl/dHaJriS91JEMQ1Ec6"
+  },
+  "泉館山高校入口（市バス　青陵校、貝ヶ森一丁目行き　北環状線経由）": {
+    times: ["07:28","07:49"],
+    mapUrl: "https://maps.app.goo.gl/dHaJriS91JEMQ1Ec6"
+  },
+  "泉館山高校入口（市バス　泉中央駅行き　川平団地、八乙女駅入口経由）": {
+    times: ["06:57","07:07","07:19","07:44","08:11","08:25","08:44","08:59","09:37","10:37","11:37","12:37","13:08","13:37","14:37","15:08","15:37","16:07","16:23","16:37","17:09","17:39","17:53","18:08","18:38","18:52","19:08","19:52","20:37"],
+    mapUrl: "https://maps.app.goo.gl/J1kYyD2uQBNork838"
+  },
+  "泉館山高校入口（市バス　長命ヶ丘行き）": {
+    times: ["08:12","08:31","09:07","09:37","10:37","11:37","12:37","13:37","14:38","15:41","16:42","17:14","18:00","18:20","18:40","19:00","19:20","19:37","20:02","20:52","21:52"],
+    mapUrl: "https://maps.app.goo.gl/J1kYyD2uQBNork838"
+  },
+  "桜ヶ丘7丁目東（宮交　仙台駅行き 桜ヶ丘小学校、北山トンネル経由）": {
+    times: ["06:34","07:44","08:19","09:14","09:51","10:16","11:16","12:16","13:16","14:16","14:51","15:16","16:31","17:16","18:01"],
+    mapUrl: "https://maps.app.goo.gl/A69p8nBof7AofJ1y9"
+  },
+  "桜ヶ丘7丁目東（宮交　仙台駅行き 上杉通経由）": {
+    times: ["06:55","08:10","09:10","10:09","11:09","12:09","13:02","13:09","13:57","14:09","15:02","15:09","16:11","17:09","18:09","19:09"],
+    mapUrl: "https://maps.app.goo.gl/A69p8nBof7AofJ1y9"
+  },
+  "桜ヶ丘7丁目東（宮交　仙台駅行き 北山トンネル、県庁市役所経由）": {
+    times: ["06:48","07:18","11:18","13:18","14:18","15:18","18:18"],
+    mapUrl: "https://maps.app.goo.gl/A69p8nBof7AofJ1y9"
+  },
+  "桜ヶ丘7丁目東（宮交　仙台駅行き 北仙台、県庁市役所経由）": {
+    times: ["07:40","08:53","09:47","10:47","11:47","12:47","13:47","14:47","15:47","16:47","18:03","18:47","19:47","20:47"],
+    mapUrl: "https://maps.app.goo.gl/A69p8nBof7AofJ1y9"
+  },
+  "桜ヶ丘7丁目東（宮交　宮城大学行き ）": {
+    times: ["07:55","08:08","08:18","08:30","09:18","09:50","10:30","11:30","12:30","13:30","14:30","15:30","16:30","17:30","18:30","19:13","19:30","20:30","21:14"],
+    mapUrl: "https://maps.app.goo.gl/FoZmk3F75oXL74sH6"
+  },
+  "桜ヶ丘7丁目東（宮交　宮城大学行き　JCHO病院経由）": {
+    times: ["07:25","10:17","11:17","12:17","13:17","14:17","15:17"],
+    mapUrl: "https://maps.app.goo.gl/FoZmk3F75oXL74sH6"
+  },
+  "桜ヶ丘7丁目東（宮交　JCHO仙台病院行き ）": {
+    times: ["08:23","08:48","10:48","11:48","12:48","13:04","13:48","14:48","16:17","17:17","17:38","18:21","19:21","20:14","22:19"],
+    mapUrl: "https://maps.app.goo.gl/FoZmk3F75oXL74sH6"
+  },
+  "桜ヶ丘7丁目東（宮交　泉中央駅行き 加茂小学校、菅間経由）": {
+    times: ["07:45","09:25","10:00","10:25","11:25","12:05","12:25","13:00","13:25","14:00","14:25","15:25","15:55","16:25","17:25","18:25"],
+    mapUrl: "https://maps.app.goo.gl/FoZmk3F75oXL74sH6"
+  },
+
+  "長命ヶ丘東（宮交　宮城大行き）": {
+    times: ["07:57","08:10","08:20","08:32","09:20","09:52","10:32","11:32","12:32","13:32","14:32","15:32","16:32","17:32","18:32","19:15","19:32","20:32","21:16"],
+     mapUrl: "https://maps.app.goo.gl/Jiu3EEzaUDPzsRVa9"
+  },
+
+  "長命ヶ丘東（宮交　宮城大行き JCHO病院経由）": {
+    times: ["07:27","10:19","11:19","12:19","13:19","14:19","15:19"],
+     mapUrl: "https://maps.app.goo.gl/Jiu3EEzaUDPzsRVa9"
+  },
+
+  "長命ヶ丘東（宮交　JCHO仙台病院行き）": {
+    times: ["08:26","08:51","10:51","11:51","12:51","13:06","13:51","14:51","16:19","17:19","17:41","18:23","19:23","20:16","22:21"],
+     mapUrl: "https://maps.app.goo.gl/Jiu3EEzaUDPzsRVa9"
+  },
+
+  "長命ヶ丘東（宮交　泉中央駅行き　加茂小学校、菅間経由）": {
+    times: ["07:47","09:27","10:02","10:27","11:27","12:07","12:27","13:02","13:27","14:02","14:27","15:27","15:57","16:27","17:27","18:27"],
+     mapUrl: "https://maps.app.goo.gl/Jiu3EEzaUDPzsRVa9"
+  },
+
+};
+
+// ===============================
+// ① 表示用行き先まとめ定義（任意表示名 → 含むキーワード）
+// ===============================
+const destinationGroups = {
+  "仙台駅方面": ["仙台駅行き"],
+  "宮城大学方面": ["宮城大学行き"],
+  "泉中央駅方面": ["泉中央駅行き"],
+  "長命ヶ丘方面": ["長命ヶ丘行き"],
+  "南吉成方面": ["南吉成行き"],
+  "青陵校・貝ヶ森方面": ["青陵校", "貝ヶ森一丁目行き"],
+  "JCHO仙台病院方面": ["JCHO仙台病院行き"],
+  "北中山・聖和短大方面": ["北中山", "聖和短大行き"]
+};
+
+// ===============================
+// ② 時刻処理
+// ===============================
+function parseTime(str) {
+  const [h, m] = str.split(':').map(Number);
+  const now = new Date();
+  const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m, 0, 0);
+  if (dt < now) dt.setDate(dt.getDate() + 1);
+  return dt;
+}
+
+function updateClock() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  document.getElementById('clock').textContent = `${hh}:${mm}`;
+}
+
+function isHoliday(date) {
+  const day = date.getDay();
+  if (day === 0 || day === 6) return true;
+
+  const m = date.getMonth() + 1;
+  const d = date.getDate();
+  const holidays = [
+    {m:1, d:1}, {m:1, d:13}, {m:2, d:11}, {m:3, d:20},
+    {m:4, d:29}, {m:5, d:3}, {m:5, d:4}, {m:5, d:5},
+    {m:7, d:21}, {m:9, d:15}, {m:9, d:23}, {m:10, d:13},
+    {m:11, d:3}, {m:11, d:23}, {m:12, d:23}
+  ];
+  return holidays.some(h => h.m === m && h.d === d);
+}
+
+// ===============================
+// ③ 行き先グループに属しているか？
+// ===============================
+function isStopInSelectedGroups(stop, selectedGroups) {
+  for (const groupName of selectedGroups) {
+    const keywords = destinationGroups[groupName];
+    if (keywords.some(keyword => stop.includes(keyword))) return true;
+  }
+  return false;
+}
+
+// ===============================
+// ④ 表示更新
+// ===============================
+function updateStatus() {
+  updateClock();
+  const now = new Date();
+  const selectedOptions = Array.from(document.getElementById('destinationSelect').selectedOptions);
+  const selectedGroups = selectedOptions.map(opt => opt.value);
+
+  if (isHoliday(now)) {
+    document.getElementById('output').innerHTML =
+      '<div class="error">本日の運行状況は表示できません（休日・祝日）です</div>';
+    return;
+  }
+
+  const categories = {
+    "たぶん間に合わない (0〜10分後)": [],
+    "間に合うかも (10〜15分後)": [],
+    "ちょうどいい感じ (15〜25分後)": [],
+    "けっこう待つかも (25〜40分後)": [],
+    "さらに先 (40〜120分後)": []
+  };
+
+  for (const stop in busData) {
+    if (selectedGroups.length > 0 && !isStopInSelectedGroups(stop, selectedGroups)) continue;
+
+    const info = busData[stop];
+    for (const timeStr of info.times) {
+      const dt = parseTime(timeStr);
+      const diff = (dt - now) / 60000;
+
+      if (diff >= 0 && diff <= 10) {
+        categories["たぶん間に合わない (0〜10分後)"].push({ stop, timeStr, diff, mapUrl: info.mapUrl });
+      } else if (diff < 15) {
+        categories["間に合うかも (10〜15分後)"].push({ stop, timeStr, diff, mapUrl: info.mapUrl });
+      } else if (diff < 25) {
+        categories["ちょうどいい感じ (15〜25分後)"].push({ stop, timeStr, diff, mapUrl: info.mapUrl });
+      } else if (diff < 40) {
+        categories["けっこう待つかも (25〜40分後)"].push({ stop, timeStr, diff, mapUrl: info.mapUrl });
+      } else if (diff <= 120) {
+        categories["さらに先 (40〜120分後)"].push({ stop, timeStr, diff, mapUrl: info.mapUrl });
+      }
+    }
+  }
+
+  for (const key in categories) {
+    categories[key] = categories[key].sort((a, b) => a.diff - b.diff);
+  }
+  categories["たぶん間に合わない (0〜10分後)"] = categories["たぶん間に合わない (0〜10分後)"].slice(0, 3);
+  categories["けっこう待つかも (25〜40分後)"] = categories["けっこう待つかも (25〜40分後)"].slice(0, 4);
+  categories["さらに先 (40〜120分後)"] = categories["さらに先 (40〜120分後)"].slice(0, 4);
+
+  const output = document.getElementById('output');
+  output.innerHTML = '';
+
+  for (const category in categories) {
+    const items = categories[category];
+    const section = document.createElement('section');
+    const h3 = document.createElement('h3');
+    h3.textContent = category;
+    section.appendChild(h3);
+
+    const ul = document.createElement('ul');
+    if (items.length === 0) {
+      const li = document.createElement('li');
+      li.textContent = '該当なし';
+      ul.appendChild(li);
+    } else {
+      for (const item of items) {
+        const li = document.createElement('li');
+        li.textContent = `${item.stop}：${item.timeStr}（あと${Math.max(0, Math.round(item.diff))}分）`;
+
+        const btn = document.createElement('button');
+        btn.textContent = "道順を表示";
+        btn.className = 'map-btn';
+        btn.onclick = () => {
+          const url = item.mapUrl || `https://www.google.com/maps/search/${encodeURIComponent(item.stop)}`;
+          window.open(url, '_blank');
+        };
+        li.appendChild(btn);
+        ul.appendChild(li);
+      }
+    }
+    section.appendChild(ul);
+    output.appendChild(section);
+  }
+}
+
+// ===============================
+// ⑤ 行き先グループを <select> に出力
+// ===============================
+function populateDestinationOptions() {
+  const select = document.getElementById('destinationSelect');
+  select.innerHTML = ''; // クリア
+
+  for (const groupName in destinationGroups) {
+    const option = document.createElement('option');
+    option.value = groupName;
+    option.textContent = groupName;
+    select.appendChild(option);
+  }
+}
+
+// ===============================
+// ⑥ 初期化処理
+// ===============================
+populateDestinationOptions();
+updateStatus();
+setInterval(updateStatus, 20000);
+document.getElementById("destinationSelect").addEventListener("change", updateStatus);
+</script>
+
+</body>
+</html>
